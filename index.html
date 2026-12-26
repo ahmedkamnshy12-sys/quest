@@ -1,0 +1,106 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<title>نضارتي</title><style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:#000;color:#fff;font-family:system-ui,sans-serif;overflow:hidden}
+#setup{height:100%;overflow:auto;padding:24px;max-width:520px;margin:auto}
+#setup input,#go{width:100%;padding:14px;margin-top:10px;border-radius:12px;border:1px solid #555;background:#181c22;color:#fff;font-size:16px}
+#go{background:#2f6bff;border:0}
+#vr{display:none;position:fixed;inset:0;direction:ltr}
+.eye{position:absolute;top:0;bottom:0;width:50%;overflow:hidden}
+.eye+.eye{left:50%;border-left:2px solid #000}
+video{width:100%;height:100%;object-fit:cover}
+.ui{position:absolute;inset:12% 9%;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px;direction:rtl}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+button.b{padding:13px 16px;border:0;border-radius:99px;background:rgba(20,24,32,.82);color:#fff;font-size:15px}
+button.hot{background:#2f6bff}
+.yt{width:100%;aspect-ratio:16/9;background:#000;display:none}
+.yt iframe{width:100%;height:100%}
+.watch .yt{display:block}.watch .home{display:none}.ctl{display:none}.watch .ctl{display:flex}
+.cur{position:absolute;width:18px;height:18px;margin:-9px;border:3px solid #fff;border-radius:50%;pointer-events:none;display:none;z-index:9}
+canvas{position:absolute;inset:0;pointer-events:none}.draw{display:none}.drawing .draw{display:flex}.drawing .home{display:none}.drawing .ui{justify-content:flex-end}.cine video{opacity:0}.cine .ui{inset:8% 3%}
+.cur.p{background:#2f6bff}
+.msg{position:absolute;bottom:4%;width:100%;text-align:center;font-size:12px;text-shadow:0 0 4px #000;direction:rtl}
+</style></head><body>
+<div id="setup"><h2>نضارتي</h2>
+<p style="margin-top:8px">حط لينكات فيديوهات يوتيوب اللي عايز تتفرج عليها (اختياري)، واقلب الموبايل بالعرض.</p>
+<input class="ln" dir="ltr" placeholder="لينك ١"><input class="ln" dir="ltr" placeholder="لينك ٢"><input class="ln" dir="ltr" placeholder="لينك ٣">
+<button id="go">ابدأ</button></div>
+<div id="vr"></div>
+<script src="https://www.youtube.com/iframe_api"></script>
+<script type="module">
+const $=s=>document.querySelector(s),vr=$('#vr');
+const eye=i=>`<div class="eye"><video autoplay playsinline muted></video><canvas></canvas><div class="ui">
+<div class="row home"><button class="b" data-a="yt">يوتيوب</button><button class="b" data-a="g">جوجل</button><button class="b" data-a="paint">رسم</button></div>
+<div class="yt"><div id="p${i}"></div></div>
+<div class="row ctl"><button class="b" data-a="play">تشغيل/وقف</button><button class="b" data-a="next">التالي</button><button class="b" data-a="cine">سينما</button><button class="b" data-a="home">رجوع</button></div>
+<div class="row draw"><button class="b" data-a="clear">مسح</button><button class="b" data-a="home">رجوع</button></div>
+</div><div class="cur"></div><div class="msg">بحمّل تتبع الإيد...</div></div>`;
+let ids=[],n=0,players=[],ready=0;
+const msg=t=>document.querySelectorAll('.msg').forEach(e=>e.textContent=t);
+function act(a){
+ const uis=document.querySelectorAll('.ui');
+ if(a==='g'){location.href='https://www.google.com';return}
+ if(a==='yt'){uis.forEach(u=>u.classList.add('watch'));if(ready===2)players.forEach(p=>p.playVideo())}
+ const eyes=document.querySelectorAll('.eye');
+ if(a==='paint')eyes.forEach(e=>e.classList.add('drawing'));
+ if(a==='clear')document.querySelectorAll('canvas').forEach(c=>c.width=c.width);
+ if(a==='cine')eyes.forEach(e=>e.classList.toggle('cine'));
+ if(a==='home'){if(ready===2)players.forEach(p=>p.pauseVideo());eyes.forEach(e=>e.classList.remove('drawing','cine'));uis.forEach(u=>u.classList.remove('watch'));act('clear')}
+ if(ready<2)return;
+ if(a==='play'){const on=players[0].getPlayerState()===1;players.forEach(p=>on?p.pauseVideo():p.playVideo())}
+ if(a==='next'){n=(n+1)%ids.length;players.forEach(p=>p.loadVideoById(ids[n]))}
+}
+function makePlayers(){
+ if(!window.YT?.Player)return setTimeout(makePlayers,300);
+ [0,1].forEach(i=>players[i]=new YT.Player('p'+i,{videoId:ids[0],playerVars:{playsinline:1,controls:0},
+  events:{onReady:e=>{if(i)e.target.mute();ready++}}}));
+ setInterval(()=>{if(ready<2||players[0].getPlayerState()!==1)return;
+  const t=players[0].getCurrentTime();if(Math.abs(t-players[1].getCurrentTime())>.4)players[1].seekTo(t,true);
+  if(players[1].getPlayerState()!==1)players[1].playVideo()},1000);
+}
+$('#go').onclick=async()=>{
+ ids=[...document.querySelectorAll('.ln')].map(x=>x.value.match(/(?:v=|youtu\.be\/|shorts\/|live\/)([\w-]{11})/)?.[1]).filter(Boolean);
+ if(!ids.length)ids=['aqz-KE-bpKQ','M7lc1UVf-VE','jNQXAC9IVRw'];
+ $('#setup').style.display='none';vr.style.display='block';vr.innerHTML=eye(0)+eye(1);
+ vr.onclick=e=>{const a=e.target.dataset.a;if(a)act(a)};
+ try{await document.documentElement.requestFullscreen();await screen.orientation.lock('landscape')}catch{}
+ try{navigator.wakeLock?.request('screen')}catch{}
+ makePlayers();
+ try{await track()}catch(e){console.error(e);msg('الكاميرا أو تتبع الإيد ما اشتغلش. اتأكد إنك فاتح من لينك https وسامح بالكاميرا.')}
+};
+async function track(){
+ const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:1280,height:720}});
+ const vids=[...document.querySelectorAll('video')];vids.forEach(v=>v.srcObject=stream);
+ const base='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+ const {FilesetResolver,HandLandmarker}=await import(base+'/vision_bundle.mjs');
+ const hand=await HandLandmarker.createFromOptions(await FilesetResolver.forVisionTasks(base+'/wasm'),{
+  baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:'GPU'},
+  runningMode:'VIDEO',numHands:1});
+ msg('وجّه صباعك على الزرار، واقرص بالإبهام والسبابة');
+ const v=vids[0],curs=[...document.querySelectorAll('.cur')],box=document.querySelector('.eye');
+ let x=0,y=0,pinch=false,last=-1,hot=[],palm=0,drew=false;
+ const cans=[...document.querySelectorAll('canvas')];cans.forEach(c=>{c.width=box.clientWidth;c.height=box.clientHeight});
+ (function loop(){
+  requestAnimationFrame(loop);
+  if(v.readyState<2||v.currentTime===last)return;last=v.currentTime;
+  const h=hand.detectForVideo(v,performance.now()).landmarks[0];
+  hot.forEach(b=>b.classList.remove('hot'));hot=[];
+  if(!h){curs.forEach(c=>c.style.display='none');pinch=false;palm=0;drew=false;return}
+  const W=box.clientWidth,H=box.clientHeight,s=Math.max(W/v.videoWidth,H/v.videoHeight),w=v.videoWidth*s,ht=v.videoHeight*s;
+  const d=(a,b)=>Math.hypot((h[a].x-h[b].x)*v.videoWidth,(h[a].y-h[b].y)*v.videoHeight);
+  const px=x,py=y;
+  x+=((h[8].x*w-(w-W)/2)-x)*.45;y+=((h[8].y*ht-(ht-H)/2)-y)*.45;
+  const r=d(4,8)/d(0,9),was=pinch;pinch=was?r<.45:r<.28;
+  curs.forEach(c=>{c.style.display='block';c.style.left=x+'px';c.style.top=y+'px';c.classList.toggle('p',pinch)});
+  const open=r>.8&&[8,12,16,20].every(i=>d(0,i)>d(0,i-2)*1.25);
+  if(!open)palm=0;else if(!palm)palm=performance.now();else if(performance.now()-palm>1200){palm=0;act('home')}
+  const draw=pinch&&box.classList.contains('drawing')&&!document.elementFromPoint(x,y)?.dataset?.a;
+  if(draw&&drew)cans.forEach(c=>{const g=c.getContext('2d');g.strokeStyle='#ffd23f';g.lineWidth=5;g.lineCap='round';g.beginPath();g.moveTo(px,py);g.lineTo(x,y);g.stroke()});
+  drew=draw;
+  const a=document.elementFromPoint(x,y)?.dataset?.a;
+  if(a){hot=[...document.querySelectorAll(`[data-a="${a}"]`)];hot.forEach(b=>b.classList.add('hot'));if(pinch&&!was)act(a)}
+ })();
+}
+</script></body></html>
